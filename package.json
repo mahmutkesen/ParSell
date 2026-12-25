@@ -1,0 +1,10 @@
+{
+  "name": "parsell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PARSELL - Tarımsal karar destek platformu",
+  "scripts": {
+    "start": "python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000",
+    "dev": "python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload"
+  }
+}

@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PARSELL — Uydu ve İklim Verileri Destekli Tarımsal Karar Destek Platformu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    /* Kritik stiller: harici CSS gecikse/önbellekte eski kalsa bile arka plan sabit çalışsın */
+    .scene-fixed{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;overflow:hidden;background:#04070a;pointer-events:none}
+    .scene-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    #scene-canvas{position:absolute;inset:0;width:100%;height:100%}
+    .scrolly-content{position:relative;z-index:2}
+    .topbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(1240px,calc(100% - 28px));z-index:1200}
+  </style>
+  <link rel="stylesheet" href="styles.css?v=17" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body class="on-home">
+  <header class="topbar noprint">
+    <div class="topbar-inner">
+      <div class="brand" onclick="switchTab('home')">
+        <span class="brand-mark"></span>
+        <div class="brand-text">
+          <div class="brand-name">PARSELL</div>
+          <div class="brand-sub">Akıllı Tarım Karar Platformu</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" aria-label="Ana menü">
+        <button class="nav-btn" data-tab="egitim" onclick="switchTab('egitim')">Eğitim</button>
+        <button class="nav-btn" data-tab="uretim" onclick="switchTab('uretim')">Üretim</button>
+        <button class="nav-btn" data-tab="uyari" onclick="switchTab('uyari')">Erken Uyarı</button>
+        <button class="nav-btn" data-tab="satis" onclick="switchTab('satis')">Satış</button>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <button class="nav-btn nav-auth-btn" id="nav-auth-btn" data-tab="profil" onclick="onNavAuthClick()">Giriş Yap</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== SEKME 1: SABİT ARKA PLANLI HİKÂYE ANA SAYFASI ==================== -->
+    <section id="tab-home" class="tab-panel active">
+      <!-- Ekrana SABİT arka plan: sayfa kaydıkça yerinde kalır, sahne ve kamera açısı kaydırmaya göre değişir -->
+      <div id="scene-fixed" class="scene-fixed" aria-hidden="true">
+        <img id="scene-poster" class="scene-poster" src="assets/story/01_satellite.jpg" alt="" />
+        <canvas id="scene-canvas"></canvas>
+        <div class="scene-vignette"></div>
+      </div>
+
+      <aside class="scrolly-progress noprint" aria-label="Hikâye aşamaları">
+        <button type="button" class="scrolly-dot active"><span>Uydu</span><i></i></button>
+        <button type="button" class="scrolly-dot"><span>Parsel</span><i></i></button>
+        <button type="button" class="scrolly-dot"><span>Toprak</span><i></i></button>
+        <button type="button" class="scrolly-dot"><span>Yeşerme</span><i></i></button>
+        <button type="button" class="scrolly-dot"><span>Tarla &amp; YZ</span><i></i></button>
+        <button type="button" class="scrolly-dot"><span>Hasat</span><i></i></button>
+        <button type="button" class="scrolly-dot"><span>Bereket</span><i></i></button>
+      </aside>
+
+      <!-- Yalnızca bu yazılar kayar; arka plan sabit kalır -->
+      <div class="scrolly-content">
+        <!-- 1: Giriş (Ekranın tam ortasında — sadece bu bölüm kaydırınca büyüyerek açılır) -->
+        <div class="scrolly-act act-hero">
+          <div class="editorial-block editorial-center reveal-card">
+            <span class="eyebrow">UYDU · İKLİM · TOPRAK · YAPAY ZEKA</span>
+            <h1>Uydudan toprağa,<br /><em>veriden berekete</em>.</h1>
+            <p class="lead">
+              Toprağınızı tahminlerle değil uydu, eğim, toprak kimyası ve çok yıllık iklim verisiyle yönetin.
+              Türkiye'nin 81 ilinden dünyanın dört bir yanına, tarladan hobi bahçesine eksiksiz karar desteği.
+            </p>
+            <div class="hero-actions" style="justify-content:center">
+              <button class="btn btn-gold btn-lg" onclick="switchTab('uretim')">Üretim Analizine Başla →</button>
+              <button class="btn btn-glass btn-lg" onclick="switchTab('egitim')">Platformu Öğren</button>
+            </div>
+            <div class="scroll-hint" aria-hidden="true">
+              <span class="scroll-line"></span>
+              <span>Aşağı kaydırın · uydudan hasada yolculuğu izleyin</span>
+              <span class="scroll-line scroll-line-r"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2: Nasıl Çalışır? (Dikey Dünya & Parsele Zoom — Editoryal Çizgisel Akış) -->
+        <div class="scrolly-act act-right act-scrim-right">
+          <div class="ed-col ed-col-narrow reveal-card">
+            <span class="ed-kicker">01 — NASIL ÇALIŞIR</span>
+            <h2 class="ed-title">Dört adımda<br /><em>bilimsel</em> karar.</h2>
+            <p class="ed-lead">Alan hesabını, rakım-eğim ölçümünü ve ülkeye göre akaryakıt maliyetini sistem otomatik çıkarır.</p>
+            <ol class="ed-timeline">
+              <li>
+                <span class="ed-idx">01</span>
+                <div>
+                  <h4>Parselinizi Haritada Çizin</h4>
+                  <p>Türkiye veya dünyanın herhangi bir noktasında köşelere tıklayın; jeodezik dekar ve m² anında hesaplanır.</p>
+                </div>
+              </li>
+              <li>
+                <span class="ed-idx">02</span>
+                <div>
+                  <h4>Uydu, Eğim &amp; Toprak Doğrulama</h4>
+                  <p>Sentinel-2 10m bina/su alanlarını tarar; ISRIC SoilGrids + USDA üçgeni gerçek toprak yapısını çıkarır.</p>
+                </div>
+              </li>
+              <li>
+                <span class="ed-idx">03</span>
+                <div>
+                  <h4>1.740+ Türde Uyum &amp; Şeffaf Kâr</h4>
+                  <p>Açık tarla, kuru tarım, sera veya topraksız yönteme göre gerçekçi verim, canlı mazot ve düzenlenebilir maliyet.</p>
+                </div>
+              </li>
+              <li>
+                <span class="ed-idx">04</span>
+                <div>
+                  <h4>Hava Analizli Bakım &amp; Tek Sayfa PDF</h4>
+                  <p>7 günlük yağış/ET0 sulama kararı, 30 günlük görünüm, filtrelenmiş tarım riskleri ve saha PDF'i.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- 3: 7 Temel Modül (Çorak Parsel -> Yağmur -> Güneş — Mimari Şartname Izgarası) -->
+        <div class="scrolly-act act-left act-scrim-left">
+          <div class="ed-col ed-col-wide reveal-card">
+            <span class="ed-kicker">02 — BÜTÜNCÜL MİMARİ</span>
+            <h2 class="ed-title">Tek platformda<br /><em>yedi</em> karar modülü.</h2>
+            <div class="ed-spec-grid">
+              <div class="ed-spec">
+                <span class="ed-spec-n">01</span>
+                <h4>Uydu &amp; Eğim Doğrulama</h4>
+                <p>Sentinel-2 10m tam piksel taraması ile yapılaşma oranını ölçer, ekilebilir net alanı ayırır.</p>
+              </div>
+              <div class="ed-spec">
+                <span class="ed-spec-n">02</span>
+                <h4>10 Sınıflı Hibrit Toprak ML</h4>
+                <p>İsteğe bağlı toprak fotoğrafını SoilGrids pH ve kil-kum verisiyle birleştirip m² reçetesi çıkarır.</p>
+              </div>
+              <div class="ed-spec">
+                <span class="ed-spec-n">03</span>
+                <h4>5 Üretim Yöntemi &amp; Kâr</h4>
+                <p>Açık tarla, kuru tarım, sera, topraksız ve alçak tünel için şeffaf, canlı düzenlenebilir kâr-zarar.</p>
+              </div>
+              <div class="ed-spec">
+                <span class="ed-spec-n">04</span>
+                <h4>2 Aşamalı Hobi Bahçesi</h4>
+                <p>Güneş açısı, m² alan bütçesi, kardeş/zararlı komşuluk ve sulama grubu eşleştirmesi.</p>
+              </div>
+              <div class="ed-spec">
+                <span class="ed-spec-n">05</span>
+                <h4>30 Günlük &amp; Haber Uyarısı</h4>
+                <p>16 günlük canlı meteoroloji, geçmiş iklim normali ve eş-sesli korumalı tarımsal NLP haber filtresi.</p>
+              </div>
+              <div class="ed-spec">
+                <span class="ed-spec-n">06</span>
+                <h4>Üretici–Alıcı Pazar Koridoru</h4>
+                <p>Toptancı halleri, fabrikalar ve tüccarların alım ilanlarıyla aracısız doğrudan iletişim.</p>
+              </div>
+              <div class="ed-spec ed-spec-wide">
+                <span class="ed-spec-n">07</span>
+                <h4>Tek Sayfalık Saha Özet Raporu</h4>
+                <p>Hem Tarla hem Hobi Bahçesi planını tek sayfalık, temiz ve yazdırılabilir PDF raporuna dönüştürür.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4: Kimler için (Parselin Yeşermesi — İki Sütunlu Editoryal Karşılaştırma) -->
+        <div class="scrolly-act act-center act-scrim-soft">
+          <div class="ed-col ed-col-full reveal-card">
+            <div class="ed-split-head">
+              <div>
+                <span class="ed-kicker">03 — ÖLÇEK BAĞIMSIZ</span>
+                <h2 class="ed-title">Her ölçekten <em>üretici</em> için.</h2>
+              </div>
+              <p class="ed-lead" style="max-width:360px;margin:0">İster 500 dekarlık ova parseli, ister 6 metrekarelik güneşli bir ev balkonu — aynı bilimsel altyapı, ölçeğine özel rehberlik.</p>
+            </div>
+            <div class="ed-duo">
+              <div class="ed-duo-col">
+                <div class="ed-duo-tag">TARLA &amp; TİCARİ ARAZİ</div>
+                <h3>Büyük Ölçekli <em>Üretim</em></h3>
+                <ul class="ed-dash-list">
+                  <li>Uydu haritasında poligon çizimi, yapı kesintisi ve net dekar hesabı</li>
+                  <li>Açık tarla, kuru tarım, sera, topraksız ve alçak tünel analizleri</li>
+                  <li>Canlı motorin aralığı (±3 ₺) ve tüm kalemleri düzenlenebilir maliyet</li>
+                  <li>1.718 türde en uygun ekim mevsimi ve ileri tarihli bakım takvimi</li>
+                </ul>
+              </div>
+              <div class="ed-duo-col">
+                <div class="ed-duo-tag">BAHÇE · TERAS · BALKON · KİLER</div>
+                <h3>Hobi <em>Bahçeciliği</em></h3>
+                <ul class="ed-dash-list">
+                  <li>Tek tıkla konum, güneş açısı ve saksı/sera/kapalı ortama özel kurallar</li>
+                  <li>1.748 sebze, meyve, çiçek ve mantar içinde canlı arama</li>
+                  <li>Zararlı yan yana komşuluk, kardeş bitki ve sulama bölgesi eşleştirme</li>
+                  <li>Kesin seçilen bitkiler için hava analizli ekim, budama ve sulama planı</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5: Yapay zeka & ML modelleri (Büyüyen Altın Buğday Tarlası — İsviçre Telemetri Şeridi) -->
+        <div class="scrolly-act act-center act-scrim-soft">
+          <div class="ed-col ed-col-full reveal-card">
+            <div class="ed-split-head">
+              <div>
+                <span class="ed-kicker">04 — YAPAY ZEKA &amp; MAKİNE ÖĞRENMESİ</span>
+                <h2 class="ed-title">Sahada çalışan <em>dört</em> model.</h2>
+              </div>
+              <p class="ed-lead" style="max-width:390px;margin:0">Uydu segmentasyonu, 42+1.676 türlük ürün önerisi, 10 sınıflı hibrit toprak analizi ve Türkçe NLP haber risk sınıflandırıcısı.</p>
+            </div>
+            <div id="home-ml-grid" class="ed-telemetry">
+              <div class="ed-tel-col"><span class="muted">Modeller yükleniyor…</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6: Hasat ve Satış Koridoru (Biçerdöver Hasadı — Sinematik İki Sütun) -->
+        <div class="scrolly-act act-right act-scrim-right">
+          <div class="ed-col ed-col-narrow reveal-card">
+            <span class="ed-kicker">05 — HASAT VE SATIŞ KORİDORU</span>
+            <h2 class="ed-title">Hasattan doğrudan<br /><em>alıcıya</em>.</h2>
+            <p class="ed-lead">Üretim planı bittiğinde mahsulünüzü değerinde satmak ve sahada uygulamak için her şey tek akışta.</p>
+            <div class="ed-pillars">
+              <div class="ed-pillar">
+                <span class="ed-spec-n">01</span>
+                <h4>Hal &amp; Fabrika Alım İlanları</h4>
+                <p>Toptancı halleri, gıda fabrikaları ve tüccarların güncel alım talepleriyle doğrudan bağlantı kurun.</p>
+              </div>
+              <div class="ed-pillar">
+                <span class="ed-spec-n">02</span>
+                <h4>Tek Sayfa Saha PDF'i</h4>
+                <p>Maliyet tablosu, sulama bölgeleri, budama tarihleri ve komşuluk özetini tek tıkla yazdırın.</p>
+              </div>
+            </div>
+            <div class="ed-link-row">
+              <button type="button" class="ed-ghost-link" onclick="switchTab('satis')">Pazar Yerini İncele <span>→</span></button>
+              <button type="button" class="ed-ghost-link" onclick="switchTab('uyari')">Bölgesel Riskleri Gör <span>→</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7: Final (Dev Altın Buğday Dağı) -->
+        <div class="scrolly-act act-finale">
+          <div class="editorial-finale reveal-card">
+            <span class="eyebrow">BEREKETLİ HASAT</span>
+            <h2>Parselinizin gerçek<br /><em>potansiyelini</em> keşfedin.</h2>
+            <p>Haritanızı açın, tarlanızı çizin; uydu doğrulaması, canlı akaryakıt maliyetli kâr-zarar hesabı ve bölgesel riskler saniyeler içinde hazır olsun.</p>
+            <div class="hero-actions" style="justify-content:center">
+              <button class="btn btn-gold btn-lg" onclick="switchTab('uretim')">Üretim Analizine Başla →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 2: ÜRETİM (TARLA / HOBİ) ==================== -->
+    <section id="tab-uretim" class="tab-panel">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <span class="ed-kicker">01 — ÜRETİM KARAR MOTORU</span>
+            <h1>Arazinizi <em>bilimsel veriyle</em> analiz edin.</h1>
+            <p class="muted">Tarla/Arazi veya Hobi Bahçesi modunu seçin; uydu, eğim, toprak kimyası ve çok yıllık iklim verileriyle en doğru ürünü belirleyin.</p>
+          </div>
+          <div class="mode-tabs" role="tablist" aria-label="Üretim modu">
+            <button type="button" class="mode-btn active" id="mode-btn-tarla" onclick="switchUretimMode('tarla')">Tarla / Arazi</button>
+            <button type="button" class="mode-btn" id="mode-btn-hobi" onclick="switchUretimMode('hobi')">Hobi Bahçesi</button>
+          </div>
+        </div>
+
+        <!-- MOD 1: TARLA / ARAZİ -->
+        <div id="uretim-mode-tarla">
+          <div class="card map-card">
+            <div class="card-head-row">
+              <div>
+                <span class="step-label">ADIM 01</span>
+                <h2>Parselinizi Harita Üzerinde Çizin</h2>
+                <small class="muted">Türkiye veya dünyadan herhangi bir yer arayın; köşelere en az 3 kez tıklayarak alanı çizin, dekar ve eğim otomatik hesaplansın.</small>
+              </div>
+              <div class="layer-toggle">
+                <button class="btn btn-sm btn-outline active" id="btn-layer-sat" onclick="setMapLayer('sat')">Uydu</button>
+                <button class="btn btn-sm btn-outline" id="btn-layer-osm" onclick="setMapLayer('osm')">Sokak</button>
+              </div>
+            </div>
+
+            <div class="search-bar">
+              <input id="map-search" type="text" placeholder="İl, ilçe, köy veya yurtdışı bölge ara (örn. Isparta Eğirdir, Alanya, Tuscany Italy)" onkeydown="if(event.key==='Enter')geocodeMap()" />
+              <button class="btn btn-outline" onclick="geocodeMap()">Konuma Git</button>
+            </div>
+
+            <div class="map-wrap">
+              <div id="map"></div>
+              <div class="map-badge" id="area-badge">Haritadan en az 3 köşe işaretleyin</div>
+            </div>
+
+            <div class="map-controls">
+              <div class="map-btn-group">
+                <button class="btn btn-outline btn-sm" onclick="undoPoint()">Son Noktayı Geri Al</button>
+                <button class="btn btn-outline btn-sm" onclick="clearPolygon()">Çizimi Temizle</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <select id="tarla-prod-mode" title="Üretim Yöntemi" style="max-width:290px">
+                  <option value="acik_tarla">Açık Tarla (Sulu / Standart)</option>
+                  <option value="kuru_tarim">Kuru Tarım (Sulamasız / Yağmura Dayalı)</option>
+                  <option value="sera">Örtü Altı Sera (Plastik / Cam Sera)</option>
+                  <option value="topraksiz">Topraksız Tarım (Hidroponik / Kokopit)</option>
+                  <option value="alcak_tunel">Alçak Tünel / Malçlı Erkenci</option>
+                </select>
+                <button class="btn btn-gold" id="btn-analyze" onclick="analyzeParcel()">Parseli Analiz Et →</button>
+              </div>
+            </div>
+            <div id="coord-info" class="coord-info muted">Henüz parsel çizilmedi.</div>
+
+            <details class="soil-opt-box">
+              <summary>İsteğe Bağlı: Toprak Fotoğrafı Ekle (10 Sınıflı Hibrit ML — Doğruluğu Artırır)</summary>
+              <p class="muted" style="font-size:13px;margin:8px 0 10px">Zorunlu değildir; gün ışığında çekilmiş çıplak toprak fotoğrafı yüklerseniz 10 sınıflı görüntü ML modeli SoilGrids pH ve kil-kum verileriyle birleştirilerek daha hassas toprak analizi üretilir.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <label class="upload-box upload-compact" for="tarla-soil-photo-input">
+                  <span>Toprak Fotoğrafı Yükle (İsteğe Bağlı)</span>
+                  <small class="muted">JPG, PNG — çıplak toprak yüzeyi</small>
+                  <input id="tarla-soil-photo-input" type="file" accept="image/*" hidden onchange="handleSoilPhoto(this, 'tarla')" />
+                </label>
+                <button type="button" class="btn btn-sm btn-outline hidden" id="btn-clear-tarla-photo" onclick="clearSoilPhoto('tarla')">Fotoğrafı Kaldır</button>
+              </div>
+              <div id="tarla-soil-photo-result" class="photo-result"></div>
+            </details>
+          </div>
+        </div>
+
+        <!-- MOD 2: HOBİ BAHÇESİ -->
+        <div id="uretim-mode-hobi" class="hidden">
+          <div class="card hobby-card">
+            <div class="card-head-row">
+              <div>
+                <span class="step-label">BAHÇE · BALKON · TERAS · KİLER</span>
+                <h2>Hobi Bahçenizin Konumunu İşaretleyin</h2>
+                <small class="muted">Ev bahçesi, teras veya balkon olabilir — yerleşim/bina engeli yoktur. Haritada tek bir noktaya tıklayın; iklim, rakım, güneş açısı ve toprak verisi otomatik çekilsin.</small>
+              </div>
+              <div class="layer-toggle">
+                <button type="button" class="btn btn-sm btn-outline active" id="btn-hlayer-sat" onclick="setHobbyMapLayer('sat')">Uydu</button>
+                <button type="button" class="btn btn-sm btn-outline" id="btn-hlayer-osm" onclick="setHobbyMapLayer('osm')">Sokak</button>
+              </div>
+            </div>
+
+            <div class="search-bar">
+              <input id="hobby-search" type="text" placeholder="Şehir, ilçe, mahalle veya yurtdışı konum ara (örn. Isparta, İzmir Urla, Antalya)" onkeydown="if(event.key==='Enter')geocodeHobbyMap()" />
+              <button type="button" class="btn btn-outline" onclick="geocodeHobbyMap()">Konuma Git</button>
+            </div>
+
+            <div class="map-wrap hobby-map-wrap">
+              <div id="hobby-map"></div>
+              <div class="map-badge" id="hobby-coord-badge">Haritada bahçenizin bulunduğu yere tek kez tıklayın</div>
+            </div>
+
+            <div class="hobby-form-grid">
+              <label class="h-field">
+                <span>Alan Büyüklüğü (m²)</span>
+                <input id="hobby-area" type="number" min="1" max="2000" step="1" value="20" />
+                <small class="muted">Örn: balkon 4 m², ev bahçesi 20 m², hobi parseli 100 m²</small>
+              </label>
+              <label class="h-field">
+                <span>Güneş &amp; Cephe Durumu</span>
+                <select id="hobby-sun" onchange="onHobbySunChange()">
+                  <option value="full">Tam Güneş — Güney Cephe (6+ saat/gün)</option>
+                  <option value="partial">Yarı Gölge — Doğu / Batı Cephe (3–5 saat/gün)</option>
+                  <option value="shade">Gölge / Dolaylı Işık — Kuzey Cephe (1–3 saat)</option>
+                  <option value="dark">Kapalı / Karanlık &amp; Nemli Ortam (Kiler / Kabin)</option>
+                </select>
+                <small class="muted">Güneş açısı ve gölge seven bitkiler buna göre belirlenir</small>
+              </label>
+              <label class="h-field">
+                <span>Yetiştirme Ortamı</span>
+                <select id="hobby-medium" onchange="onHobbyMediumChange()">
+                  <option value="ground">Doğrudan Bahçe Toprağı</option>
+                  <option value="raised">Yükseltilmiş Yatak (Hazır Karışım)</option>
+                  <option value="pot">Saksı / Balkon / Teras</option>
+                  <option value="greenhouse">Mini Hobi Serası / Alçak Tünel</option>
+                  <option value="indoor">Kapalı Nemli Oda / Mantar Kabini</option>
+                </select>
+                <small class="muted">Toprak kısıtlarını ve kış korumasını etkiler</small>
+              </label>
+            </div>
+
+            <details class="soil-opt-box" style="margin-top:16px">
+              <summary>İsteğe Bağlı: Toprak Fotoğrafı Yükle (10 Sınıflı Hibrit ML — SoilGrids + Fotoğraf)</summary>
+              <p class="muted" style="font-size:13px;margin:8px 0 10px">Zorunlu değildir; yüklerseniz toprağınız 10 gerçek sınıf (Tınlı, Kumlu, Killi, Kireçli, Humuslu, Terra Rossa, Taşlı vb.) üzerinden analiz edilip SoilGrids pH verisiyle birleştirilir ve m²'ye göre tam iyileştirme reçetesi çıkarılır.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <label class="upload-box upload-compact" for="soil-photo-input">
+                  <span>Toprak Fotoğrafı Seç / Yükle</span>
+                  <small class="muted">JPG, PNG — gün ışığında çıplak toprak</small>
+                  <input id="soil-photo-input" type="file" accept="image/*" hidden onchange="handleSoilPhoto(this, 'hobi')" />
+                </label>
+                <button type="button" class="btn btn-sm btn-outline hidden" id="btn-clear-hobby-photo" onclick="clearSoilPhoto('hobi')">Fotoğrafı Kaldır</button>
+              </div>
+              <div id="soil-photo-result" class="photo-result"></div>
+            </details>
+
+            <div class="hobby-picker-block">
+              <div class="card-head-row" style="margin-bottom:8px">
+                <div>
+                  <span class="step-label">ADIM 02 · İSTEĞE BAĞLI</span>
+                  <h3>Aklınızdaki Bitki, Çiçek veya Mantarları Arayıp Ekleyin</h3>
+                  <small class="muted">Arama kutusuna yazın, altta çıkan sonuçtan tıklayarak ekleyin. Boş bırakırsanız PARSELL konum, güneş ve toprağınıza göre en uygun önerileri çıkarır.</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline hidden" id="btn-clear-hobby-picks" onclick="clearHobbySelections()">Seçimleri Temizle</button>
+              </div>
+
+              <div class="hobby-search-wrap">
+                <input id="hobby-plant-search" type="text" autocomplete="off" placeholder="1.740+ bitki, sebze, meyve, çiçek veya mantar içinde canlı ara (örn. Domates, Bamya, Orkide, Safran, İstiridye Mantarı)…" oninput="renderHobbySearchDropdown()" onfocus="renderHobbySearchDropdown()" onkeydown="if(event.key==='Enter'){event.preventDefault();addFirstOrCustomHobbyPlant();}" />
+                <div id="hobby-search-dropdown" class="hobby-search-dropdown hidden"></div>
+              </div>
+
+              <div id="hobby-selected-chips" class="selected-chips-tray" style="margin-top:10px">
+                <span class="muted" style="font-size:12.5px">Henüz bitki eklenmedi — yukarıdan arayıp ekleyebilir veya boş bırakıp doğrudan PARSELL önerilerini görebilirsiniz.</span>
+              </div>
+            </div>
+
+            <div class="hobby-cta-row">
+              <small class="muted" id="hobby-ready-note">1. Aşama: Önce toprağınız, ikliminiz ve güneşinize göre uygunluk analizi ve öneriler çıkar; ardından kesin ekeceklerinizi seçip hava analizli bakım takvimi oluşturursunuz.</small>
+              <button type="button" class="btn btn-gold btn-lg" id="btn-hobby-analyze" onclick="analyzeHobbyGarden()">1. Aşama: Bahçemi Analiz Et →</button>
+            </div>
+          </div>
+
+          <div id="hobby-results" class="hidden"></div>
+          <div id="hobby-plan-section" class="hidden"></div>
+        </div>
+
+        <div id="analysis-summary" class="hidden"></div>
+
+        <div id="crops-section" class="card hidden">
+          <div class="card-head-row">
+            <div>
+              <span class="step-label">ADIM 02</span>
+              <h2>Bölgeye Göre En Uygun Ürünler</h2>
+              <small class="muted" id="crops-subtitle">Bir ürüne tıklayarak seçtiğiniz parsele özel şeffaf maliyet/kâr formülünü, hava analizli sulama takvimini ve 7 aşamalı detaylı rehberi açın.</small>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+              <div id="crop-cat-filters" class="pill-filters"></div>
+              <button class="btn btn-sm btn-outline" id="btn-toggle-all-crops" onclick="toggleAllCrops()">Uygun Olmayan Ürünleri de Göster</button>
+            </div>
+          </div>
+
+          <div class="universal-search-row">
+            <input id="crop-universal-search" type="text" placeholder="Herhangi bir ürün ara ve uygunluğunu / kârını gör (örn. Avokado, Enginar, Safran, Lavanta, Muz, Kivi…)" onkeydown="if(event.key==='Enter')evaluateUniversalCrop()" />
+            <button class="btn btn-primary" onclick="evaluateUniversalCrop()">Uygunluğunu Analiz Et</button>
+            <button class="btn btn-outline btn-sm hidden" id="btn-clear-uni" onclick="clearUniversalSearch()">Temizle</button>
+          </div>
+          <div id="universal-search-results" class="hidden"></div>
+
+          <div id="crops-grid" class="crops-grid"></div>
+
+          <details class="ecocrop-box">
+            <summary id="eco-summary-title">Geniş Bitki Kataloğu (FAO EcoCrop — Bölgeye Göre En Uygun Türler)</summary>
+            <div class="ecocrop-controls">
+              <select id="eco-cat" onchange="filterEcocrop()"><option value="">Tüm Kategoriler</option></select>
+              <input id="eco-q" type="text" placeholder="Bitki veya çiçek adı ara…" oninput="filterEcocrop()" />
+            </div>
+            <div id="eco-list"></div>
+          </details>
+        </div>
+
+        <div id="crop-detail-section" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 3: ERKEN UYARI ==================== -->
+    <section id="tab-uyari" class="tab-panel">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <span class="ed-kicker">02 — İKLİM · AKARYAKIT · RİSK İSTİHBARATI</span>
+            <h1>Erken Uyarı ve <em>Bölge İzleme</em>.</h1>
+            <p class="muted">Üretim sekmesinde çizdiğiniz parsel otomatik analiz edilir; dilerseniz aşağıdan farklı bir şehir, ilçe veya ülke sorgulayabilirsiniz.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="search-bar" style="margin-bottom:6px">
+            <input id="warn-city" type="text" placeholder="Şehir veya bölge (örn. Isparta, Alanya, Tuscany)" />
+            <input id="warn-district" type="text" placeholder="İlçe (isteğe bağlı)" />
+            <input id="warn-neighborhood" type="text" placeholder="Semt / Köy (isteğe bağlı)" />
+            <button class="btn btn-gold" onclick="loadWarningsFromInput()">Bölgeyi Analiz Et</button>
+          </div>
+          <div id="warn-location-banner" class="muted" style="font-size:13px"></div>
+        </div>
+
+        <div class="card fuel-card" id="home-fuel-card">
+          <div class="card-head-row" style="margin-bottom:14px">
+            <div class="fuel-head">
+              <span id="fuel-card-title">Akaryakıt Ortalaması (Ülkeye Göre)</span>
+              <span class="badge-live" id="home-fuel-badge">Yükleniyor…</span>
+            </div>
+            <small class="muted" id="home-fuel-src">Opet il ortalamaları kontrol ediliyor…</small>
+          </div>
+          <div class="utility-fuel-items">
+            <div class="fuel-chip">
+              <span class="fuel-label">MOTORİN ORTALAMA</span>
+              <strong id="home-diesel-avg">— ₺/L</strong>
+              <small id="home-diesel-range">Min −3 / Max +3 ₺</small>
+            </div>
+            <div class="fuel-chip">
+              <span class="fuel-label">BENZİN 95 ORTALAMA</span>
+              <strong id="home-gas-avg">— ₺/L</strong>
+              <small id="home-gas-range">Min −3 / Max +3 ₺</small>
+            </div>
+          </div>
+        </div>
+
+        <div id="weather-analysis-box" class="card">
+          <div class="card-head-row" style="margin-bottom:14px">
+            <div>
+              <span class="step-label">METEOROLOJİ · CANLI</span>
+              <h3>7 Günlük Tarımsal Hava Durumu Analizi</h3>
+            </div>
+          </div>
+          <div id="weather-grid" class="weather-grid"><p class="muted">Hava analizi için yukarıdan bölge sorgulayın veya Üretim sekmesinde parsel çizin.</p></div>
+          <div id="weather-alerts-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row" style="margin-bottom:10px">
+            <div>
+              <span class="step-label">ORTA VADE · 16 GÜN CANLI + 14 GÜN İKLİM NORMALİ</span>
+              <h3>30 Günlük Hava Görünümü</h3>
+            </div>
+          </div>
+          <div id="outlook-30d-box"><p class="muted">Bölge seçildiğinde 16 günlük canlı tahmin ve 17–30. gün NASA POWER iklim normali burada gösterilir.</p></div>
+        </div>
+
+        <div class="card" id="historical-climate-card">
+          <div class="card-head-row" style="margin-bottom:14px">
+            <div>
+              <span class="step-label">10 YILLIK GERÇEK İKLİM ARŞİVİ · MEVSİMSEL ANALİZ</span>
+              <h3>Çok Yıllık Geçmiş İklim Analizi ve İklime Göre Öne Çıkan Ürünler</h3>
+              <small class="muted">Son 10 yılın günlük sıcaklık, don, aşırı sıcak ve yağış kayıtları ile yalnızca iklim verisine dayalı genel ürün değerlendirmesi.</small>
+            </div>
+            <span id="hist-period-badge" class="badge-muted">Bekleniyor</span>
+          </div>
+          <div id="historical-climate-box"><p class="muted">Bölge seçildiğinde son 10 yıllık mevsimsel sıcaklıklar, rekor don/sıcak günleri, 5 yıllık iklim trendi ve yalnızca iklime göre en uyumlu 5 ürün burada analiz edilir.</p></div>
+        </div>
+
+        <div id="news-risks-box" class="card">
+          <div class="card-head-row" style="margin-bottom:14px">
+            <div>
+              <span class="step-label">YÜKSEK ETKİLİ TARIM İSTİHBARATI · BÖLGESEL &amp; ULUSAL</span>
+              <h3>Önemli Tarım Riskleri, Pazar Gündemi ve Desteklemeler</h3>
+              <small class="muted">Önemsiz protokol haberleri elenir; son yıllardaki büyük zirai don, tarla yangını, rekolte/fiyat krizleri ve tarımsal destek duyuruları öne çıkarılır.</small>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <div class="mode-tabs" role="tablist" aria-label="Tarım gündemi kanalları">
+                <button type="button" class="mode-btn active" id="ntab-regional" onclick="switchNewsChannel('regional_events')">Bölgesel Afet &amp; Olaylar</button>
+                <button type="button" class="mode-btn" id="ntab-market" onclick="switchNewsChannel('market_news')">Pazar &amp; Fiyat Gündemi</button>
+                <button type="button" class="mode-btn" id="ntab-support" onclick="switchNewsChannel('support_news')">Tarım Destekleri &amp; Hibe</button>
+              </div>
+              <span id="news-source-badge" class="badge-muted">Bekleniyor</span>
+            </div>
+          </div>
+          <div id="news-list"><p class="muted">Bölge seçildiğinde bölgesel afet arşivi, piyasa/fiyat gündemi ve ülke geneli tarım destekleri taranacaktır.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 4: SATIŞ ==================== -->
+    <section id="tab-satis" class="tab-panel">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <span class="ed-kicker">03 — PAZAR &amp; TEDARİK KORİDORU</span>
+            <h1>Hasattan doğrudan <em>alıcıya</em>.</h1>
+            <p class="muted">Herkes dilediği alım talebini veya satılık hasat ilanını yayınlayabilir; teklif gönderip uygulama içinden doğrudan mesajlaşabilir.</p>
+          </div>
+          <div class="mode-tabs" role="tablist" aria-label="İlan türü filtresi">
+            <button type="button" class="mode-btn active" id="mfilter-all" onclick="setMarketTypeFilter('')">Tümü</button>
+            <button type="button" class="mode-btn" id="mfilter-alim" onclick="setMarketTypeFilter('alim')">Alım Talepleri</button>
+            <button type="button" class="mode-btn" id="mfilter-satis" onclick="setMarketTypeFilter('satis')">Satılık Hasat</button>
+          </div>
+        </div>
+        <div class="satis-grid">
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <span class="step-label">AKTİF İLANLAR</span>
+                <h2>Üretici – Alıcı Pazar Yeri</h2>
+                <small class="muted">İlanları filtreleyin; teklif veya mesaj göndermek için ilan üzerindeki aksiyonu kullanın.</small>
+              </div>
+              <div class="row-inline">
+                <input id="market-filter-crop" type="text" placeholder="Ürün filtrele (örn. Elma)" oninput="loadMarket()" />
+                <input id="market-filter-city" type="text" placeholder="Şehir filtrele" oninput="loadMarket()" />
+              </div>
+            </div>
+            <div id="market-list"></div>
+          </div>
+
+          <div class="card">
+            <span class="step-label">YENİ İLAN</span>
+            <h3>Alım veya Satılık İlan Yayınla</h3>
+            <p class="muted" id="market-form-auth-note" style="font-size:12.5px;margin:0 0 14px">İlan yayınlamak için hesabınızla giriş yapmanız yeterlidir.</p>
+            <div class="form-stack">
+              <label>İlan Türü
+                <select id="m-type" onchange="onMarketTypeSelect()">
+                  <option value="alim">Alım Talebi (Ürün Arıyorum)</option>
+                  <option value="satis">Satılık Hasat (Ürün Satıyorum)</option>
+                </select>
+              </label>
+              <label>Ad Soyad / Firma Adı<input id="m-buyer" placeholder="Örn. Eğirdir Meyve Birliği veya Adınız" /></label>
+              <label>Taraf / İşletme Türü
+                <select id="m-kind">
+                  <option value="hal">Toptancı Hali</option>
+                  <option value="fabrika">Fabrika / İşletme</option>
+                  <option value="tüccar">Tüccar / Kooperatif</option>
+                  <option value="üretici">Üretici / Çiftçi</option>
+                </select>
+              </label>
+              <label>Ürün Adı<input id="m-crop" placeholder="Örn. Domates, Elma, Buğday, Yer Fıstığı" /></label>
+              <div class="row-2">
+                <label>Miktar (kg)<input id="m-qty" type="number" min="10" placeholder="10000" /></label>
+                <label>Fiyat (₺/kg)<input id="m-price" type="number" step="0.5" placeholder="25" /></label>
+              </div>
+              <label>Şehir / İlçe<input id="m-city" placeholder="Örn. Isparta / Eğirdir" /></label>
+              <label>İletişim (Telefon / E-posta)<input id="m-contact" placeholder="05xx xxx xx xx" /></label>
+              <label>Açıklama / Kalite Notu (İsteğe Bağlı)<input id="m-desc" placeholder="Örn. 1. kalite, kasalı, tarladan teslim" /></label>
+              <button class="btn btn-gold" onclick="publishListing()">İlanı Yayınla</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 6: PROFİLİM (CANLI TARIM ASİSTANI) ==================== -->
+    <section id="tab-profil" class="tab-panel">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <span class="ed-kicker">05 — KİŞİSEL TARIM ASİSTANI</span>
+            <h1 id="profile-greeting">Profilim ve <em>Canlı Asistan</em>.</h1>
+            <p class="muted" id="profile-sub">Kayıtlı tarla ve hobi bahçeleriniz için anlık hava durumuna, gelişim aşamasına ve bölgesel erken uyarılara göre güncellenen bakım akışı.</p>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div class="mode-tabs" role="tablist" aria-label="Profil sekmeleri">
+              <button type="button" class="mode-btn active" id="prof-tab-farms" onclick="switchProfileSub('farms')">Tarlalarım &amp; Asistan</button>
+              <button type="button" class="mode-btn" id="prof-tab-offers" onclick="switchProfileSub('offers')">Teklifler &amp; Mesajlar <span id="prof-offers-badge" class="badge-muted hidden" style="margin-left:4px">0</span></button>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-logout" onclick="logoutAccount()">Çıkış Yap</button>
+          </div>
+        </div>
+
+        <div id="profile-logged-out" class="card hidden">
+          <span class="step-label">HESAP GEREKLİ</span>
+          <h2>Canlı Tarım Asistanını Açmak İçin Giriş Yapın</h2>
+          <p class="muted" style="max-width:580px;margin:6px 0 18px">Üretim analizini giriş yapmadan serbestçe kullanabilirsiniz. Tarla veya hobi bahçenizi kaydedip günlük hava durumuna göre sulama, gübreleme, ilaçlama ve erken uyarı takibi yapmak için telefon numaranızla 10 saniyede giriş yapın.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-gold" onclick="openAuthModal('login')">Giriş Yap</button>
+            <button type="button" class="btn btn-outline" onclick="openAuthModal('register')">Hesap Oluştur</button>
+          </div>
+        </div>
+
+        <div id="profile-sub-farms" class="hidden">
+          <div class="card">
+            <div class="card-head-row" style="margin-bottom:14px">
+              <div>
+                <span class="step-label">KAYITLI ALANLARIM</span>
+                <h2>Tarla ve Hobi Bahçelerim</h2>
+                <small class="muted">Bir alana tıklayarak o günkü gelişim evresini, canlı 7/30 günlük hava kararlarını ve yaklaşan bakım görevlerini açın.</small>
+              </div>
+              <button type="button" class="btn btn-gold btn-sm" onclick="switchTab('uretim')">+ Yeni Alan Analiz Et</button>
+            </div>
+            <div id="profile-farms-grid" class="saved-farms-grid"></div>
+          </div>
+
+          <div id="profile-live-dashboard" class="hidden"></div>
+        </div>
+
+        <div id="profile-sub-offers" class="hidden">
+          <div class="detail-split">
+            <div class="card">
+              <span class="step-label">İLANLARIMA GELENLER</span>
+              <h3>Gelen Teklifler ve Mesajlar</h3>
+              <div id="offers-incoming-list"><p class="muted">Yükleniyor…</p></div>
+            </div>
+            <div class="card">
+              <span class="step-label">GÖNDERDİKLERİM</span>
+              <h3>Gönderdiğim Teklifler ve Görüşmeler</h3>
+              <div id="offers-outgoing-list"><p class="muted">Yükleniyor…</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 5: EĞİTİM ==================== -->
+    <section id="tab-egitim" class="tab-panel">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <span class="ed-kicker">04 — PARSELL AKADEMİ</span>
+            <h1>Platform rehberi ve <em>yetiştiricilik ansiklopedisi</em>.</h1>
+            <p class="muted">Uygulamayı adım adım nasıl kullanacağınızdan toprak, su, bakım, risk yönetimine ve 1.700+ ürünün detaylı rehberine kadar her şey burada.</p>
+          </div>
+        </div>
+        <div id="edu-modules" class="edu-grid"></div>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <span class="step-label">KAYNAK BANKASI</span>
+              <h3 id="edu-guide-title">Kapsamlı Yetiştirme Ansiklopedisi</h3>
+              <small class="muted" id="edu-guide-sub">Ürün adı veya bilimsel ad arayarak toprak, ekim, sulama, gübreleme, bakım, ilaçlama ve hasat detaylarını inceleyin.</small>
+            </div>
+            <div class="edu-filter-row">
+              <select id="edu-cat" onchange="searchEducation(0)"><option value="">Tüm Kategoriler</option></select>
+              <input id="edu-search" type="text" placeholder="Ürün ara (örn. Avokado, Enginar, Gül)…" oninput="debouncedEduSearch()" />
+            </div>
+          </div>
+          <div id="edu-guides"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="print-modal" class="modal hidden">
+    <div class="modal-backdrop noprint" onclick="closePrintReport()"></div>
+    <div class="modal-sheet">
+      <div class="modal-actions noprint">
+        <strong>Tek Sayfalık Çiftçi Özet Raporu</strong>
+        <div>
+          <button class="btn btn-primary btn-sm" onclick="window.print()">PDF Kaydet / Yazdır</button>
+          <button class="btn btn-outline btn-sm" onclick="closePrintReport()">Kapat</button>
+        </div>
+      </div>
+      <div id="print-content" class="print-sheet"></div>
+    </div>
+  </div>
+
+  <!-- GİRİŞ / KAYIT MODALI (Yalnızca Ad Soyad · Telefon · Şifre) -->
+  <div id="auth-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeAuthModal()"></div>
+    <div class="modal-sheet dark-modal">
+      <div class="dark-modal-head">
+        <div>
+          <span class="step-label">PARSELL HESAP</span>
+          <h3 id="auth-modal-title" style="margin:0">Hesabınıza Giriş Yapın</h3>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAuthModal()">Kapat</button>
+      </div>
+      <div class="mode-tabs" style="margin:14px 0 18px;width:100%">
+        <button type="button" class="mode-btn active" id="auth-tab-login" style="flex:1" onclick="setAuthModalMode('login')">Giriş Yap</button>
+        <button type="button" class="mode-btn" id="auth-tab-register" style="flex:1" onclick="setAuthModalMode('register')">Kayıt Ol</button>
+      </div>
+      <div id="auth-error" class="alert-box high hidden" style="margin-bottom:12px"></div>
+      <form id="auth-form" class="form-stack" onsubmit="submitAuthForm(event)">
+        <label id="auth-name-wrap" class="hidden">Ad Soyad / Firma Adı
+          <input id="auth-name" type="text" placeholder="Örn. Ahmet Yılmaz" autocomplete="name" />
+        </label>
+        <label>Telefon Numarası
+          <input id="auth-phone" type="tel" placeholder="05xx xxx xx xx" autocomplete="tel" required />
+        </label>
+        <label>Şifre
+          <input id="auth-password" type="password" placeholder="En az 4 karakter" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="btn btn-gold" id="auth-submit-btn" style="margin-top:6px;width:100%">Giriş Yap</button>
+      </form>
+      <p class="muted" style="font-size:12px;margin:14px 0 0">Tek hesapla sınırsız tarla/hobi bahçesi kaydedebilir, canlı hava durumuna göre günlük bakım takibi yapabilir ve pazar yerinde dilediğiniz alım veya satış ilanını paylaşabilirsiniz.</p>
+    </div>
+  </div>
+
+  <!-- TARLA / HOBİ BAHÇESİNİ PROFİLE KAYDETME MODALI -->
+  <div id="save-farm-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeSaveFarmModal()"></div>
+    <div class="modal-sheet dark-modal">
+      <div class="dark-modal-head">
+        <div>
+          <span class="step-label">CANLI TARIM ASİSTANINA EKLE</span>
+          <h3 id="save-farm-title-hdr" style="margin:0">Alanı Profilime Kaydet</h3>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeSaveFarmModal()">Kapat</button>
+      </div>
+      <div id="save-farm-preview" class="alert-box info" style="margin:14px 0"></div>
+      <div class="form-stack">
+        <label>Alan Adı (Sizin Vereceğiniz İsim)
+          <input id="sf-title" type="text" placeholder="Örn. Isparta Elma Bahçem veya Ev Balkonu" />
+        </label>
+        <label>Ekim / Dikim Tarihi (Canlı Gelişim ve Bakım Takvimi Buna Göre İşler)
+          <input id="sf-start-date" type="date" />
+        </label>
+        <label>Kişisel Not (İsteğe Bağlı)
+          <input id="sf-notes" type="text" placeholder="Örn. Damla sulama hattı 2. parsel, organik gübre denemesi" />
+        </label>
+        <button type="button" class="btn btn-gold" id="btn-confirm-save-farm" style="margin-top:6px" onclick="confirmSaveFarm()">Profilime Kaydet ve Canlı Takibi Başlat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAZAR YERİ TEKLİF & MESAJ MODALI -->
+  <div id="offer-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeOfferModal()"></div>
+    <div class="modal-sheet dark-modal">
+      <div class="dark-modal-head">
+        <div>
+          <span class="step-label">DOĞRUDAN İLETİŞİM KORİDORU</span>
+          <h3 style="margin:0">Teklif ve Mesaj Gönder</h3>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeOfferModal()">Kapat</button>
+      </div>
+      <div id="offer-listing-summary" class="alert-box info" style="margin:14px 0"></div>
+      <div class="form-stack">
+        <div class="row-2">
+          <label>Teklif Miktarı (kg)
+            <input id="of-qty" type="number" min="1" step="10" />
+          </label>
+          <label>Teklif Fiyatı (₺/kg)
+            <input id="of-price" type="number" min="0.5" step="0.5" />
+          </label>
+        </div>
+        <label>Mesajınız
+          <textarea id="of-msg" rows="3" placeholder="Teslim tarihi, kalite bilgisi, nakliye veya ödeme koşullarınızı yazın…"></textarea>
+        </label>
+        <button type="button" class="btn btn-gold" id="btn-send-offer" onclick="submitOffer()">Teklifi Gönder</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="scrolly.js?v=12"></script>
+  <script src="app.js?v=24"></script>
+</body>
+</html>

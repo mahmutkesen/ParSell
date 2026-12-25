@@ -1,0 +1,78 @@
+{
+  "crop_model": {
+    "name": "RandomForest Ürün Öneri Modeli",
+    "algorithm": "RandomForestClassifier (n_estimators=180, max_depth=16)",
+    "accuracy": 28.81,
+    "top5_accuracy": 69.43,
+    "f1_macro": 27.46,
+    "cv_mean": 29.88,
+    "train_size": 8400,
+    "test_size": 2100,
+    "classes_count": 42,
+    "feature_importances": {
+      "Yıllık Yağış (mm)": 15.6,
+      "Rakım (m)": 13.9,
+      "Toprak pH": 13.3,
+      "En Soğuk Ay (Kış °C)": 13.0,
+      "Yıllık Ort. Sıcaklık": 12.8,
+      "Bağıl Nem (%)": 12.8,
+      "En Sıcak Ay (Yaz °C)": 12.6,
+      "Toprak Dokusu": 6.1
+    },
+    "benchmark": {
+      "available": true,
+      "dataset": "Crop_recommendation.csv",
+      "rows": 1400,
+      "classes": 13,
+      "accuracy": 98.93,
+      "f1_macro": 98.94
+    }
+  },
+  "news_nlp_model": {
+    "name": "Türkçe NLP Haber Risk Sınıflandırıcısı",
+    "algorithm": "TF-IDF (Word 1-2 + Char 3-5) + LogisticRegression",
+    "accuracy": 82.22,
+    "f1_macro": 82.14,
+    "train_size": 179,
+    "test_size": 45,
+    "classes": [
+      "Bitki Hastalığı",
+      "Dolu / Fırtına",
+      "Kuraklık",
+      "Tarım Gündemi",
+      "Zararlı / Böcek",
+      "Zirai Don",
+      "Çekirge / İstila"
+    ]
+  },
+  "soil_model": {
+    "name": "10 Sınıflı Hibrit Toprak Dokusu ML Sınıflandırıcısı",
+    "algorithm": "RandomForestClassifier (n_estimators=180, 10 Toprak Sınıfı, 8 Görsel Öznitelik + SoilGrids Füzyonu)",
+    "accuracy": 95.56,
+    "f1_macro": 95.58,
+    "train_size": 2880,
+    "test_size": 720,
+    "classes": [
+      "agir_killi",
+      "humuslu",
+      "killi_tinli",
+      "kirecli",
+      "kumlu",
+      "kumlu_tinli",
+      "siltli_tinli",
+      "tasli",
+      "terra_rossa",
+      "tinli"
+    ],
+    "feature_importances": {
+      "Koyu Humus Piksel Oranı": 16.7,
+      "Parlaklık": 14.3,
+      "Laplacian Doku": 13.6,
+      "Kırmızı/Yeşil Oranı": 13.3,
+      "Kırmızı/Mavi Oranı": 12.9,
+      "Açık Kireç/Taş Piksel Oranı": 12.3,
+      "Renk Doygunluğu": 9.3,
+      "Yerel Doku Std": 7.6
+    }
+  }
+}

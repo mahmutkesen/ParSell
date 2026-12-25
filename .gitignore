@@ -1,0 +1,48 @@
+# Gizli bilgiler, ortam değişkenleri ve anahtarlar
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*credentials*
+
+# Raporlar ve kişisel belgeler
+rapor_final/
+*.pdf
+*.docx
+*.pptx
+
+# Kullanıcı veritabanı ve çalışma zamanı önbellekleri
+*.db
+*.db-journal
+*.db-wal
+*.sqlite
+*.sqlite3
+backend/market.db
+veri/diesel.json
+
+# Büyük eğitilmiş ML model dosyaları (GitHub 100 MB sınırı)
+# Yeniden oluşturmak için: python backend/ml/train_models.py
+*.joblib
+*.pkl
+*.h5
+
+# Python & Node bağımlılıkları / önbellekler
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+node_modules/
+
+# Loglar, geçici dosyalar ve IDE/OS artıkları
+*.log
+*.tmp
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+httpx
+numpy
+pandas
+shapely
+scikit-learn
+joblib
+python-multipart
+pillow
